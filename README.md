@@ -6,11 +6,11 @@
 
 <p align="center">
   <b>AI studio that turns long videos into short, vertical, captioned clips, running locally on a gaming laptop.</b><br/>
-  Python · FastAPI · FFmpeg · faster-whisper · MediaPipe · Next.js · React · TypeScript · Electron · Claude API
+  Python · FastAPI · FFmpeg · faster-whisper · MediaPipe · Next.js · React · TypeScript · Electron · Claude API · OpenAI API
 </p>
 
 <p align="center">
-  <img src="docs/02_editor.jpg" alt="StefClip editor: framed 9:16 preview with hook title, clip list with virality scores, timeline with words and waveform" />
+  <img src="docs/08_studio.jpg" alt="StefClip Studio: framed 9:16 preview with hook title and captions, clip switcher, vertical tool tabs and the timeline" />
 </p>
 
 > **Note:** this repository is a project showcase. It holds screenshots, architecture and technical notes only. The source code is private and is available on request for interviews.
@@ -32,14 +32,22 @@ You drop in a long video (a podcast, tutorial or stream). StefClip transcribes i
 | **Pro export** | MP4 (H.264 / AAC), per-clip `.srt`, and FCP7 XML for Premiere Pro / DaVinci Resolve with all cuts and markers |
 | **Polish** | Voice cleanup and loudness normalisation to −14 LUFS, auto colour, and background music that ducks while someone speaks |
 | **B-roll** | Stock footage suggestions from Pixabay and Pexels (with author credits), or the user's own footage library |
-| **Thumbnails + post copy** | Best frames ranked by sharpness, exposure and face, rendered as 16:9 and 9:16 thumbnails with text, plus a description and hashtags |
-| **Desktop app** | Electron `.exe` that starts and stops the backend itself, with a single-instance lock and a splash screen |
+| **Studio** | One clip at a time in a full editing view: framed 9:16 preview, clip switcher, vertical tool tabs (Text, Look, B-roll, Post, Title and bounds) and keyboard navigation |
+| **Thumbnail editor** | Layered canvas editor: background frame, person cut-out with outline and glow, text with outline and accent words, arrows, circles, emoji, logos. Move, resize, rotate, undo. Free auto-design, or optional AI design with Claude or OpenAI that proposes editable layers. JPG under YouTube's 2 MB limit, or PNG |
+| **Post copy** | Description and hashtags, generated locally or with Claude |
+| **Desktop app** | Electron `.exe` that starts and stops the backend itself, with a single-instance lock, a splash screen and "show in folder" for exports |
 | **Bilingual UI** | Serbian and English |
 
 ## Screenshots
 
+**Thumbnail editor:** person cut out of the frame with an outline, a headline with an accent word, an arrow and an emoji. Every element is an editable layer.
+
+![Thumbnail editor](docs/09_thumbnail_editor.jpg)
+
 | | |
 |---|---|
+| ![Editor](docs/02_editor.jpg) | ![Studio](docs/08_studio.jpg) |
+| **Project view:** clip list with virality scores and reasons, timeline with words and waveform | **Studio:** one clip, wide tools, switch clips with ↑ ↓ |
 | ![Home](docs/01_home.jpg) | ![Edit by text](docs/03_edit_by_text.jpg) |
 | **Home:** upload a file (chunked) or import from a link | **Edit by text:** delete words to cut, shorten pauses, export SRT/XML |
 | ![Look](docs/04_look.jpg) | ![B-roll](docs/05_broll.jpg) |
@@ -70,12 +78,13 @@ flowchart LR
     subgraph Workers["Workers"]
         FF["FFmpeg<br/>proxy, crop path, ASS captions,<br/>trim/concat, loudnorm, ducking"]
         WH["faster-whisper<br/>(subprocess, CUDA int8)"]
-        MP["MediaPipe BlazeFace<br/>face track → camera path"]
+        MP["MediaPipe<br/>face track → camera path,<br/>person segmentation"]
         PIL["Pillow<br/>emoji, thumbnails"]
     end
 
     subgraph External["Optional external services (user's own keys)"]
-        CL["Claude API<br/>clip picking, B-roll, post copy"]
+        CL["Claude API<br/>clip picking, B-roll, post copy,<br/>thumbnail design"]
+        OA["OpenAI API<br/>thumbnail design"]
         PX["Pixabay / Pexels<br/>stock B-roll"]
     end
 
@@ -87,6 +96,7 @@ flowchart LR
     Q --> FF & WH & MP & PIL
     FF & WH & MP & PIL --> FS
     API -. optional .-> CL
+    API -. optional .-> OA
     API -. optional .-> PX
 ```
 
@@ -123,20 +133,23 @@ flowchart LR
 - **Robust FFmpeg orchestration.** Filter graphs are passed as files, stderr is drained on a separate thread (this fixed a pipe-buffer deadlock), and encoding falls back from NVENC to libx264 when the GPU driver is too old.
 - **NLE interchange.** FCP7 `xmeml` timelines with cuts, Hook/CTA markers and SRT are validated against OpenTimelineIO.
 - **LLM integration.** Claude is called through the official SDK with streaming, structured JSON-schema output and adaptive thinking. Every AI feature has a deterministic local fallback.
+- **Render verified against the plan.** A regression test recovers the crop actually used in every rendered frame (by matching it against the source) and compares it with the planned camera path. It caught a bug where the export was offset by the clip's start time while the preview was correct: drift went from 265 px to 9 px after the fix.
+- **Thumbnail editor without a design library.** A small document model (layers with position, size, rotation and per-type properties) is drawn on a 2D canvas, with hit testing in each layer's rotated frame, undo/redo snapshots and live slider edits that collapse into one history step. The person cut-out uses MediaPipe selfie segmentation on the engine; the outline and glow are built once per setting from the alpha silhouette and cached.
+- **AI proposes, the user decides.** Claude or OpenAI look at the frame and the clip text and return three design variants as structured JSON (headline, accent words, colours, layout, extras). A deterministic layout engine turns each variant into editable layers, so AI output never becomes a flat image. The OpenAI model is picked from the models the user's key can actually use.
 - **Desktop shell.** Electron starts the Python engine and the production Next.js server (on Electron's bundled Node) as hidden child processes. It health-checks both, reuses servers that are already running, and kills the whole process tree (FFmpeg, Whisper) on exit.
 
 ## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | Next.js 16 (App Router), React 19, TypeScript 5.9, custom CSS design system |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript 5.9, Canvas 2D, custom CSS design system, free fonts via @fontsource (OFL) |
 | Backend | Python 3.11, FastAPI, Uvicorn, SQLite, background job queue |
 | Media | FFmpeg 9 (libx264/NVENC, libass, loudnorm, sidechain compression), Pillow |
-| AI / ML | faster-whisper (CTranslate2, CUDA int8), MediaPipe BlazeFace, Anthropic Claude API (optional) |
+| AI / ML | faster-whisper (CTranslate2, CUDA int8), MediaPipe BlazeFace and Selfie Multiclass segmentation, Anthropic Claude API and OpenAI API (both optional) |
 | Integrations | Pixabay API, Pexels API, yt-dlp, OpenTimelineIO (validation) |
-| Desktop | Electron 45, @electron/packager |
+| Desktop | Electron 45 (sandboxed renderer, narrow preload bridge), @electron/packager |
 
-Size: about 3,900 lines of Python and about 5,000 lines of TypeScript/CSS.
+Size: about 4,400 lines of Python and about 7,200 lines of TypeScript/CSS.
 
 Measured on a laptop with a GTX 1650 (4 GB), a Ryzen 5 3550H and 16 GB RAM, for a 100 s, 1080p video:
 
@@ -154,8 +167,27 @@ Measured on a laptop with a GTX 1650 (4 GB), a Ryzen 5 3550H and 16 GB RAM, for 
 - [x] Edit by text, timeline editing and XML export
 - [x] Polish, music, B-roll, thumbnails and post copy
 - [x] Desktop app (Electron)
+- [x] Thumbnail editor with optional AI design (Claude or OpenAI)
+- [x] Studio mode for editing one clip with wide tools
+- [ ] Clip finding for gameplay and videos without speech (scene changes, audio peaks, motion)
 - [ ] AI dubbing, post scheduler, team workspaces, channel automation
 - [ ] Accounts and billing (SaaS)
+
+## Changelog
+
+Newest first. Each entry is a feature or fix that shipped.
+
+### 2026-11-30
+
+- **Studio mode.** "Edit clip" opens one clip in a full editing view: framed preview on the left, a clip switcher on top, vertical tool tabs and a half-screen tool area. ↑ ↓ switch clips, Esc goes back, Space plays.
+- **Thumbnail editor.** Layered canvas editor with person cut-out, text styles, shapes, emoji and logos; free auto-design with three variants; optional AI design with Claude or OpenAI; JPG/PNG download and "show in folder" in the desktop app.
+- **OpenAI as an optional AI provider** next to Claude, with the model chosen from the ones the key can use.
+- **Fix: face-follow framing in exports.** The export was offset in time by the clip's start, so the face could drift out of frame while the preview looked right. Fixed and covered by a frame-by-frame regression test.
+- **Desktop app.** `StefClip.exe` starts and stops the engine and the UI by itself.
+
+### 2026-11-29
+
+- **First version:** import, transcript, auto-clips with virality score, reframe, animated captions, edit by text, timeline, XML export, polish, music, B-roll, thumbnails and post copy.
 
 ## How it was built
 
@@ -165,7 +197,7 @@ Solo project. I set the product direction, chose the features and tested the app
 
 The demo footage in the screenshots is from [Pixabay](https://pixabay.com) under the Pixabay Content License: [conte_public](https://pixabay.com/videos/id-204421/), [MuhammadAhmad10](https://pixabay.com/videos/id-349094/), [Burhanbutt](https://pixabay.com/videos/id-164381/), and B-roll by [Firmbee](https://pixabay.com/videos/id-88686/) and [klimkin](https://pixabay.com/videos/id-846/). The narration is synthetic (Windows TTS).
 
-StefClip relies on FFmpeg, faster-whisper / CTranslate2, OpenAI Whisper models, MediaPipe, Pillow, FastAPI, Next.js, React and Electron. Thanks to their authors.
+StefClip relies on FFmpeg, faster-whisper / CTranslate2, OpenAI Whisper models, MediaPipe, Pillow, FastAPI, Next.js, React and Electron, and on the fonts Anton, Bebas Neue, Montserrat, Bangers, Oswald (SIL OFL) and Permanent Marker (Apache 2.0). Thanks to their authors.
 
 ---
 
