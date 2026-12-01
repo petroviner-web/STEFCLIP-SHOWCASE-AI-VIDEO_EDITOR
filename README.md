@@ -26,7 +26,7 @@ You drop in a long video (a podcast, tutorial or stream). StefClip transcribes i
 | **Transcription** | Word-level timestamps with faster-whisper (large-v3-turbo, int8, CUDA), split into sentences again, language auto-detect, Serbian/Bosnian/Croatian Cyrillic→Latin |
 | **Auto-clips + virality score** | Each candidate gets a 1–100 score with reasons (hook, value, emotion, flow, length fit). It runs on a free local heuristic, or on Claude if you add your own API key. Optional prompt such as *"money tips"* |
 | **Reframe** | 9:16 / 1:1 / 4:5 / 16:9. A virtual camera follows the face (MediaPipe BlazeFace), using a dead zone, smoothing and hard cuts on scene changes. Fallback: full frame on a blurred background |
-| **Animated captions** | Word-by-word highlight in four styles, colour emoji, and burned-in hook title and CTA |
+| **Animated captions** | Word-by-word highlight in four styles and 18 fonts, colour emoji, and burned-in hook title and CTA; the live preview matches the export |
 | **Edit by text** | Delete words in the transcript to cut the video. One-click *remove filler words* and *shorten pauses*. The preview skips the cuts live |
 | **Timeline** | Zoomable timeline with words, clip ranges, trim handles that snap to word boundaries, and the waveform |
 | **Pro export** | MP4 (H.264 / AAC), per-clip `.srt`, and FCP7 XML for Premiere Pro / DaVinci Resolve with all cuts and markers |
@@ -129,7 +129,7 @@ flowchart LR
 - **Whisper in a subprocess.** The CUDA runtime DLLs load from pip wheels (cuBLAS/cuDNN), with CPU fallback. A crash or out-of-memory in the model never takes down the API. Processing 100 s of speech takes about 14 s on a GTX 1650.
 - **Better sentence boundaries.** A language-specific punctuation prompt plus pause-based resegmentation turns raw Whisper segments into real sentences. This matters because clips start and end on sentence boundaries.
 - **Virtual camera for reframing.** Face detections are smoothed into a camera path with a dead zone and hard cuts on shot changes. It is applied in a single FFmpeg pass with `sendcmd`-driven crop, and the browser preview uses the same path, so the preview matches the export.
-- **Captions.** Word-pop captions are generated as ASS subtitles (libass, custom fonts dir). Colour emoji are rendered separately with Pillow and overlaid, because libass cannot draw colour glyphs.
+- **Captions.** Word-pop captions are generated as ASS subtitles (libass, custom fonts dir). Colour emoji are rendered separately with Pillow and overlaid, because libass cannot draw colour glyphs. libass sizes text by the font's OS/2 line height while browsers use the em square, so the engine computes `unitsPerEm / (winAscent + winDescent)` per font: exports are normalised to one em size, and the preview uses the same factor.
 - **Robust FFmpeg orchestration.** Filter graphs are passed as files, stderr is drained on a separate thread (this fixed a pipe-buffer deadlock), and encoding falls back from NVENC to libx264 when the GPU driver is too old.
 - **NLE interchange.** FCP7 `xmeml` timelines with cuts, Hook/CTA markers and SRT are validated against OpenTimelineIO.
 - **LLM integration.** Claude is called through the official SDK with streaming, structured JSON-schema output and adaptive thinking. Every AI feature has a deterministic local fallback.
@@ -179,6 +179,7 @@ Newest first. Each entry is a feature or fix that shipped.
 
 ### 2026-12-01
 
+- **Caption fonts for the video.** The Look tab offers Segoe UI plus 17 bundled display fonts for burned-in captions, each shown in its own face. The engine converts the web app's WOFF font files to TTF for libass, which picks the Latin Extended file for Š Č Ć Đ Ž on its own. Every font is exported at the same em size, and the live preview now matches the export (measured: caption width 0.418 vs 0.417 of the frame, vertical centre 0.680 vs 0.676). Before, the preview was about 25% larger than the export.
 - **13 more display fonts in the thumbnail editor** (Bungee, Bungee Shade, Titan One, Luckiest Guy, Dela Gothic One, Pacifico, Black Ops One, Rubik Mono One, Unbounded, Russo One, Rubik Glitch, Archivo Black, Lilita One), all free for commercial use. Serbian letters (Š Č Ć Đ Ž) are measured per font in the browser; fonts missing them are labelled in the picker and excluded from AI suggestions.
 
 ### 2026-11-30
