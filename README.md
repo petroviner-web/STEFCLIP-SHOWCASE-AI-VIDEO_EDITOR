@@ -177,6 +177,10 @@ Measured on a laptop with a GTX 1650 (4 GB), a Ryzen 5 3550H and 16 GB RAM, for 
 
 Newest first. Each entry is a feature or fix that shipped.
 
+### 2026-12-01
+
+- **13 more display fonts in the thumbnail editor** (Bungee, Bungee Shade, Titan One, Luckiest Guy, Dela Gothic One, Pacifico, Black Ops One, Rubik Mono One, Unbounded, Russo One, Rubik Glitch, Archivo Black, Lilita One), all free for commercial use. Serbian letters (Š Č Ć Đ Ž) are measured per font in the browser; fonts missing them are labelled in the picker and excluded from AI suggestions.
+
 ### 2026-11-30
 
 - **Studio mode.** "Edit clip" opens one clip in a full editing view: framed preview on the left, a clip switcher on top, vertical tool tabs and a half-screen tool area. ↑ ↓ switch clips, Esc goes back, Space plays.
@@ -197,7 +201,7 @@ Solo project. I set the product direction, chose the features and tested the app
 
 The demo footage in the screenshots is from [Pixabay](https://pixabay.com) under the Pixabay Content License: [conte_public](https://pixabay.com/videos/id-204421/), [MuhammadAhmad10](https://pixabay.com/videos/id-349094/), [Burhanbutt](https://pixabay.com/videos/id-164381/), and B-roll by [Firmbee](https://pixabay.com/videos/id-88686/) and [klimkin](https://pixabay.com/videos/id-846/). The narration is synthetic (Windows TTS).
 
-StefClip relies on FFmpeg, faster-whisper / CTranslate2, OpenAI Whisper models, MediaPipe, Pillow, FastAPI, Next.js, React and Electron, and on the fonts Anton, Bebas Neue, Montserrat, Bangers, Oswald (SIL OFL) and Permanent Marker (Apache 2.0). Thanks to their authors.
+StefClip relies on FFmpeg, faster-whisper / CTranslate2, OpenAI Whisper models, MediaPipe, Pillow, FastAPI, Next.js, React and Electron, and on the fonts Anton, Bebas Neue, Montserrat, Bangers, Oswald, Bungee, Bungee Shade, Lilita One, Titan One, Dela Gothic One, Pacifico, Black Ops One, Rubik Mono One, Unbounded, Russo One, Rubik Glitch, Archivo Black (SIL OFL), Permanent Marker and Luckiest Guy (Apache 2.0). Thanks to their authors.
 
 ---
 
