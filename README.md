@@ -32,6 +32,7 @@ You drop in a long video (a podcast, tutorial or stream). StefClip transcribes i
 | **Pro export** | MP4 (H.264 / AAC), per-clip `.srt`, and FCP7 XML for Premiere Pro / DaVinci Resolve with all cuts and markers |
 | **Polish** | Voice cleanup and loudness normalisation to −14 LUFS, auto colour, and background music that ducks while someone speaks |
 | **B-roll** | Stock footage suggestions from Pixabay and Pexels (with author credits), or the user's own footage library |
+| **Meme style and effects** | Title bar with emoji across the top for the whole clip; zoom punch, shake, flash, freeze frame and black & white at chosen moments, auto-suggested from audio peaks |
 | **Studio** | One clip at a time in a full editing view: framed 9:16 preview, clip switcher, vertical tool tabs (Text, Look, B-roll, Post, Title and bounds) and keyboard navigation |
 | **Thumbnail editor** | Layered canvas editor: background frame, person cut-out with outline and glow, text with outline and accent words, arrows, circles, emoji, logos. Move, resize, rotate, undo. Free auto-design, or optional AI design with Claude or OpenAI that proposes editable layers. JPG under YouTube's 2 MB limit, or PNG |
 | **Post copy** | Description and hashtags, generated locally or with Claude |
@@ -58,6 +59,10 @@ You drop in a long video (a podcast, tutorial or stream). StefClip transcribes i
 **Exported clip (frames from the rendered 9:16 MP4):** hook title, word-pop captions, face-follow crop and a B-roll insert.
 
 ![Exported frames](docs/export_frames.jpg)
+
+**Meme style and moment effects (frames from one exported MP4):** title bar with emoji for the whole clip, then a zoom punch, a freeze frame (captions keep running) and a black & white ending.
+
+![Meme bar and effects](docs/meme_effects.jpg)
 
 ## Architecture
 
@@ -179,6 +184,7 @@ Newest first. Each entry is a feature or fix that shipped.
 
 ### 2026-12-01
 
+- **Meme title bar and moment effects.** A "meme bar" title style puts the title on a white or black bar across the top for the whole clip, with emoji drawn as images under it, and the picture moves down below it. A new Effects tab adds zoom punch, camera shake, flash, freeze frame and black & white at chosen moments, and "Suggest effects" places them on the loudest audio onsets (hits, crashes, shouts). Effects never change the clip length, so captions, B-roll and CTA keep their timing. The export uses zoompan, eq, hue and a loop/overlay freeze; the preview uses the same envelopes in CSS.
 - **Smarter caption emoji.** 118 emoji and about 940 keywords in English and Serbian / Bosnian / Croatian, with inflected word forms. When a caption mentions several things, the most specific topic wins over background words like time or days ("how much money a month" → 💰). Too-common filler words are ignored, short keys must match whole words ("pas" is not "pasta"), and an "amount" setting (fewer / normal / more) controls how often emoji appear. A test suite checks 29 sample sentences and renders every emoji; on the same transcripts, emoji now appear almost twice as often.
 - **Fonts for the hook title and CTA.** They moved from FFmpeg `drawtext` (one font file, no fallback for the split Latin Extended files) to ASS. The engine wraps the lines itself by measuring the text in the chosen font, draws the box as a single vector rectangle and places lines at a fixed 1.25 em pitch, the same numbers the preview uses. Without that, libass would space lines by each font's own line height (2.5 em for Bungee). Measured: same line breaks in preview and MP4, line width 0.549 vs 0.548 of the frame. Also fixed a preview bug that capped the hook box at 50 % of the frame width instead of 84 %.
 - **Caption fonts for the video.** The Look tab offers Segoe UI plus 17 bundled display fonts for burned-in captions, each shown in its own face. The engine converts the web app's WOFF font files to TTF for libass, which picks the Latin Extended file for Š Č Ć Đ Ž on its own. Every font is exported at the same em size, and the live preview now matches the export (measured: caption width 0.418 vs 0.417 of the frame, vertical centre 0.680 vs 0.676). Before, the preview was about 25% larger than the export.
